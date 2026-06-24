@@ -14,6 +14,7 @@ import {
 } from "@xyflow/react";
 import { TreeNode, type TreeNodeData } from "./TreeNode";
 import { Sidebar } from "./Sidebar";
+import { TreeSwitcher } from "./TreeSwitcher";
 import {
   loadCore,
   expandGenre,
@@ -26,7 +27,7 @@ import {
   hueForGenre,
   type LayoutNode,
 } from "@/lib/layout";
-import type { Artist, Meta, NodeKind } from "@/lib/types";
+import type { Artist, Genre, Meta, NodeKind } from "@/lib/types";
 
 // Structural info we keep per node so we can recompute the whole layout.
 type MNode = {
@@ -40,7 +41,18 @@ type MNode = {
   expanded: boolean;
 };
 
+// A full point-in-time capture of one tree, so inactive trees survive in memory.
+type TreeSnapshot = {
+  nodes: Node[];
+  edges: Edge[];
+  meta: [string, MNode][];
+  likedIds: number[];
+};
+
 const nodeTypes = { tree: TreeNode };
+
+const cloneMeta = (entries: [string, MNode][]): Map<string, MNode> =>
+  new Map(entries.map(([k, v]) => [k, { ...v, children: [...v.children] }]));
 
 function Experience() {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
@@ -49,7 +61,25 @@ function Experience() {
   const [likedIds, setLikedIds] = useState<number[]>([]);
   const [ready, setReady] = useState(false);
 
+  // Forest: tab metadata in state (drives the switcher), full snapshots in a ref.
+  const [trees, setTrees] = useState<{ id: string; name: string }[]>([]);
+  const [activeId, setActiveId] = useState<string>("");
+
   const metaRef = useRef<Map<string, MNode>>(new Map());
+  const snapsRef = useRef<Map<string, TreeSnapshot>>(new Map());
+  const counterRef = useRef(0);
+  const genresRef = useRef<Genre[]>([]);
+
+  // Mirror live state into refs so we can snapshot without stale closures.
+  const nodesRef = useRef(nodes);
+  const edgesRef = useRef(edges);
+  const likedRef = useRef(likedIds);
+  const activeRef = useRef(activeId);
+  useEffect(() => void (nodesRef.current = nodes), [nodes]);
+  useEffect(() => void (edgesRef.current = edges), [edges]);
+  useEffect(() => void (likedRef.current = likedIds), [likedIds]);
+  useEffect(() => void (activeRef.current = activeId), [activeId]);
+
   const { fitView } = useReactFlow();
 
   const refit = useCallback(() => {
@@ -81,8 +111,10 @@ function Experience() {
         return p ? { ...n, position: { x: p.x, y: p.y } } : n;
       })
     );
-    refit();
-  }, [setNodes, refit]);
+    // Note: intentionally no auto-fit here. Expanding a branch re-balances the
+    // tree but must NOT move the camera — that re-zoom was jarring. We only fit
+    // on initial seed and when switching trees.
+  }, [setNodes]);
 
   // Add child nodes under a parent (structure + canvas), then relayout.
   const grow = useCallback(
@@ -142,7 +174,7 @@ function Experience() {
     [setNodes, setEdges, relayout]
   );
 
-  // Build the initial root + genre ring.
+  // Build a fresh root + genre ring into the live canvas.
   const seed = useCallback(
     (genres: { tag: string; label: string }[]) => {
       metaRef.current = new Map();
@@ -205,10 +237,26 @@ function Experience() {
       });
       setNodes(gNodes);
       setEdges(gEdges);
+      setLikedIds([]);
       relayout();
+      refit(); // a fresh tree is centred once; later expansions don't re-zoom
       setReady(true);
     },
-    [setNodes, setEdges, relayout]
+    [setNodes, setEdges, setLikedIds, relayout, refit]
+  );
+
+  // Capture the live (active) tree so it survives while another is developed.
+  const captureActive = useCallback(
+    (): TreeSnapshot => ({
+      nodes: nodesRef.current,
+      edges: edgesRef.current,
+      meta: [...metaRef.current.entries()].map(([k, v]) => [
+        k,
+        { ...v, children: [...v.children] },
+      ]),
+      likedIds: likedRef.current,
+    }),
+    []
   );
 
   // --- Initial load ------------------------------------------------------
@@ -217,7 +265,12 @@ function Experience() {
     loadCore().then(({ meta, genres }) => {
       if (!active) return;
       setMeta(meta);
+      genresRef.current = genres;
+      const n = ++counterRef.current;
+      const id = `tree-${n}`;
       seed(genres);
+      setTrees([{ id, name: `Tree ${n}` }]);
+      setActiveId(id);
     });
     return () => {
       active = false;
@@ -250,7 +303,6 @@ function Experience() {
       if (!m) return;
       const data = node.data as unknown as TreeNodeData;
 
-      // Genre -> sub-genres
       if (data.kind === "genre") {
         if (m.expanded) return;
         markExpanded(node.id);
@@ -272,7 +324,6 @@ function Experience() {
         return;
       }
 
-      // Sub-genre tag -> top artists
       if (data.kind === "tag") {
         if (m.expanded) return;
         markExpanded(node.id);
@@ -295,7 +346,6 @@ function Experience() {
         return;
       }
 
-      // Artist -> toggle like + grow content-based recommendations
       if (data.kind === "artist") {
         const id = m.artistId!;
         setLikedIds((prev) =>
@@ -317,7 +367,12 @@ function Experience() {
                 recommended: true,
                 liked: likedIds.includes(a.id),
               },
-              m: { kind: "artist", depth: m.depth + 1, hue: m.hue, artistId: a.id },
+              m: {
+                kind: "artist",
+                depth: m.depth + 1,
+                hue: m.hue,
+                artistId: a.id,
+              },
             }))
           );
         }
@@ -326,11 +381,50 @@ function Experience() {
     [grow, likedIds]
   );
 
-  const reset = useCallback(() => {
-    setLikedIds([]);
-    setReady(false);
-    loadCore().then(({ genres }) => seed(genres));
-  }, [seed]);
+  // Load a previously captured tree into the live canvas.
+  const loadSnapshot = useCallback(
+    (snap: TreeSnapshot) => {
+      metaRef.current = cloneMeta(snap.meta);
+      setNodes(snap.nodes);
+      setEdges(snap.edges);
+      setLikedIds(snap.likedIds);
+      refit();
+    },
+    [setNodes, setEdges, setLikedIds, refit]
+  );
+
+  // Plant a new tree: keep the current one in memory, start a fresh seed.
+  const plantNewTree = useCallback(() => {
+    if (activeRef.current) {
+      snapsRef.current.set(activeRef.current, captureActive());
+    }
+    const n = ++counterRef.current;
+    const id = `tree-${n}`;
+    seed(genresRef.current);
+    setTrees((prev) => [...prev, { id, name: `Tree ${n}` }]);
+    setActiveId(id);
+  }, [captureActive, seed]);
+
+  // Switch which tree the user is developing.
+  const switchTree = useCallback(
+    (id: string) => {
+      if (id === activeRef.current) return;
+      snapsRef.current.set(activeRef.current, captureActive());
+      const snap = snapsRef.current.get(id);
+      if (!snap) return;
+      loadSnapshot(snap);
+      setActiveId(id);
+    },
+    [captureActive, loadSnapshot]
+  );
+
+  const likeCountFor = useCallback(
+    (id: string) =>
+      id === activeId
+        ? likedIds.length
+        : snapsRef.current.get(id)?.likedIds.length ?? 0,
+    [activeId, likedIds]
+  );
 
   const likedArtists = useMemo(() => likedIds, [likedIds]);
 
@@ -359,17 +453,25 @@ function Experience() {
           />
         </ReactFlow>
 
-        <header className="pointer-events-none absolute left-5 top-5 z-10 max-w-md">
+        <header className="pointer-events-none absolute left-5 top-5 z-10 max-w-sm">
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-white">
             Sonus
           </h1>
           <p className="mt-1 text-sm text-white/55">
-            Grow your music taste as a living tree. Pick a genre → a style → an
-            artist. Every artist you{" "}
+            Grow your taste as a living tree. Pick a genre → a style → an
+            artist. Each artist you{" "}
             <span className="text-white/80">like</span> sprouts new
             recommendations.
           </p>
         </header>
+
+        <TreeSwitcher
+          trees={trees}
+          activeId={activeId}
+          likeCountFor={likeCountFor}
+          onSelect={switchTree}
+          onNew={plantNewTree}
+        />
 
         {!ready && (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#07070b]/80">
@@ -385,7 +487,7 @@ function Experience() {
         meta={meta}
         likedIds={likedArtists}
         onUnlike={(id) => setLikedIds((prev) => prev.filter((x) => x !== id))}
-        onReset={reset}
+        onNewTree={plantNewTree}
       />
     </div>
   );

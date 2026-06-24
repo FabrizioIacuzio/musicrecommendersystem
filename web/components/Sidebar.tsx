@@ -31,12 +31,12 @@ export function Sidebar({
   meta,
   likedIds,
   onUnlike,
-  onReset,
+  onNewTree,
 }: {
   meta: Meta | null;
   likedIds: number[];
   onUnlike: (id: number) => void;
-  onReset: () => void;
+  onNewTree: () => void;
 }) {
   const [liked, setLiked] = useState<Artist[]>([]);
   const [recs, setRecs] = useState<Artist[]>([]);
@@ -134,10 +134,11 @@ export function Sidebar({
 
       <div className="border-t border-white/10 px-5 py-3">
         <button
-          onClick={onReset}
+          onClick={onNewTree}
+          title="Saves this tree and starts a fresh one — switch between them up top"
           className="mb-3 w-full rounded-lg border border-white/15 bg-white/5 py-2 text-xs font-medium text-white/80 transition-colors hover:bg-white/10"
         >
-          ↺ Plant a new tree
+          🌱 Plant a new tree
         </button>
         {meta && (
           <div className="space-y-0.5 text-[10px] leading-relaxed text-white/35">
