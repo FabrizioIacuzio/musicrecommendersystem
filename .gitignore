@@ -1,0 +1,22 @@
+# Raw datasets (non-commercial license — not redistributed). Rebuild via ml/.
+/data/
+
+# Python
+ml/.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Node / Next (web has its own .gitignore too)
+node_modules/
+.next/
+out/
+
+# Env & OS
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+*.log
+.vercel
