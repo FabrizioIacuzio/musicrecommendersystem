@@ -1,0 +1,18 @@
+version: 2
+
+# Dependabot security + version updates. Free on private repos. Opens grouped
+# PRs weekly for npm packages and the GitHub Actions used in workflows.
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-dependencies:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
