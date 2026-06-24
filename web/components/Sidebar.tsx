@@ -53,8 +53,8 @@ export function Sidebar({
   const personalised = likedIds.length > 0;
 
   return (
-    <aside className="flex h-full w-[340px] shrink-0 flex-col border-l border-white/10 bg-[#0b0b12]/95">
-      <div className="border-b border-white/10 px-5 py-4">
+    <aside className="flex h-[38dvh] min-h-0 w-full shrink-0 flex-col border-t border-white/10 bg-[#0b0b12]/95 md:h-full md:w-[340px] md:border-l md:border-t-0">
+      <div className="border-b border-white/10 px-4 py-3 md:px-5 md:py-4">
         <h2 className="font-[family-name:var(--font-display)] text-lg font-semibold text-white">
           Your taste profile
         </h2>
@@ -85,7 +85,7 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto thin-scroll px-5 py-4">
+      <div className="flex-1 overflow-y-auto thin-scroll px-4 py-3 md:px-5 md:py-4">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-white">Recommended</h3>
           <span
@@ -132,7 +132,7 @@ export function Sidebar({
         </ul>
       </div>
 
-      <div className="border-t border-white/10 px-5 py-3">
+      <div className="border-t border-white/10 px-4 py-2 md:px-5 md:py-3">
         <button
           onClick={onNewTree}
           title="Saves this tree and starts a fresh one — switch between them up top"

@@ -429,8 +429,8 @@ function Experience() {
   const likedArtists = useMemo(() => likedIds, [likedIds]);
 
   return (
-    <div className="flex h-full w-full">
-      <div className="relative flex-1">
+    <div className="flex h-full w-full flex-col overflow-hidden md:flex-row">
+      <div className="relative h-[62dvh] min-h-0 w-full flex-none md:h-full md:flex-1">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -449,15 +449,15 @@ function Experience() {
           <Background gap={28} size={1} color="#2a2a3a" />
           <Controls
             showInteractive={false}
-            className="!border-white/10 !bg-white/5 !text-white [&_button]:!border-white/10 [&_button]:!bg-white/5 [&_button]:!fill-white"
+            className="!bottom-16 !border-white/10 !bg-white/5 !text-white md:!bottom-2 [&_button]:!border-white/10 [&_button]:!bg-white/5 [&_button]:!fill-white"
           />
         </ReactFlow>
 
-        <header className="pointer-events-none absolute left-5 top-5 z-10 max-w-sm">
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-white">
+        <header className="pointer-events-none absolute left-3 top-3 z-10 max-w-[calc(100%-1.5rem)] md:left-5 md:top-5 md:max-w-sm">
+          <h1 className="font-[family-name:var(--font-display)] text-xl font-bold tracking-tight text-white md:text-2xl">
             Sonus
           </h1>
-          <p className="mt-1 text-sm text-white/55">
+          <p className="mt-1 hidden text-sm text-white/55 sm:block">
             Grow your taste as a living tree. Pick a genre → a style → an
             artist. Each artist you{" "}
             <span className="text-white/80">like</span> sprouts new

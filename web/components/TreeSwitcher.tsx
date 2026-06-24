@@ -20,8 +20,8 @@ export function TreeSwitcher({
   if (trees.length === 0) return null;
 
   return (
-    <div className="absolute left-1/2 top-5 z-10 flex max-w-[60%] -translate-x-1/2 items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.05] p-1.5 backdrop-blur-md">
-      <div className="flex items-center gap-1.5 overflow-x-auto thin-scroll">
+    <div className="absolute bottom-3 left-3 right-3 z-10 flex min-w-0 items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.05] p-1.5 backdrop-blur-md md:left-1/2 md:right-auto md:top-5 md:bottom-auto md:max-w-[60%] md:-translate-x-1/2">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto thin-scroll">
         {trees.map((t) => {
           const active = t.id === activeId;
           const likes = likeCountFor(t.id);
@@ -37,7 +37,7 @@ export function TreeSwitcher({
               title={`${t.name} — ${likes} liked`}
             >
               <span aria-hidden>🌳</span>
-              <span>{t.name}</span>
+              <span className="max-w-24 truncate">{t.name}</span>
               {likes > 0 && (
                 <span
                   className={`rounded-full px-1.5 text-[10px] tabular-nums ${
