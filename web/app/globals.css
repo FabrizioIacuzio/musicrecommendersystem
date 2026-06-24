@@ -45,6 +45,11 @@ body {
   opacity: 0.5;
 }
 
+/* Nodes glide to their new spot when the tree re-balances on each expansion. */
+.react-flow__node {
+  transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
 /* Edges read like glowing branches. */
 .react-flow__edge-path {
   stroke-width: 2;

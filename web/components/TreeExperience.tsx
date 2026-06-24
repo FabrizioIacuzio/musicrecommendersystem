@@ -20,14 +20,20 @@ import {
   artistsForTag,
   relatedArtists,
 } from "@/lib/data";
-import { placeChildren, hueForGenre, type Placed } from "@/lib/layout";
-import type { Artist, Genre, Meta } from "@/lib/types";
+import {
+  computeRadialPositions,
+  resolveCollisions,
+  hueForGenre,
+  type LayoutNode,
+} from "@/lib/layout";
+import type { Artist, Meta, NodeKind } from "@/lib/types";
 
-type Meta1 = {
+// Structural info we keep per node so we can recompute the whole layout.
+type MNode = {
+  kind: NodeKind;
   depth: number;
-  angle: number;
-  x: number;
-  y: number;
+  parent: string | null;
+  children: string[];
   hue: number;
   tag?: string;
   artistId?: number;
@@ -43,50 +49,80 @@ function Experience() {
   const [likedIds, setLikedIds] = useState<number[]>([]);
   const [ready, setReady] = useState(false);
 
-  const metaRef = useRef<Map<string, Meta1>>(new Map());
+  const metaRef = useRef<Map<string, MNode>>(new Map());
   const { fitView } = useReactFlow();
 
   const refit = useCallback(() => {
     requestAnimationFrame(() =>
-      fitView({ padding: 0.18, duration: 500, maxZoom: 1.1 })
+      fitView({ padding: 0.16, duration: 520, maxZoom: 1.1 })
     );
   }, [fitView]);
 
-  // Add a set of child nodes around a parent, skipping any that already exist.
+  // Recompute clean radial positions for the whole tree, then relax overlaps.
+  const relayout = useCallback(() => {
+    const m = metaRef.current;
+    const layoutNodes = new Map<string, LayoutNode>();
+    const kinds = new Map<string, NodeKind>();
+    m.forEach((v, id) => {
+      layoutNodes.set(id, {
+        id,
+        parent: v.parent,
+        children: v.children,
+        kind: v.kind,
+        depth: v.depth,
+      });
+      kinds.set(id, v.kind);
+    });
+    const pos = computeRadialPositions(layoutNodes, "root");
+    resolveCollisions(pos, kinds, "root");
+    setNodes((nds) =>
+      nds.map((n) => {
+        const p = pos.get(n.id);
+        return p ? { ...n, position: { x: p.x, y: p.y } } : n;
+      })
+    );
+    refit();
+  }, [setNodes, refit]);
+
+  // Add child nodes under a parent (structure + canvas), then relayout.
   const grow = useCallback(
     (
       parentId: string,
       specs: {
         id: string;
         data: TreeNodeData;
-        m: Omit<Meta1, "x" | "y" | "angle" | "expanded">;
+        m: {
+          kind: NodeKind;
+          depth: number;
+          hue: number;
+          tag?: string;
+          artistId?: number;
+        };
       }[]
     ) => {
-      const parentMeta = metaRef.current.get(parentId);
-      if (!parentMeta) return;
+      const parent = metaRef.current.get(parentId);
+      if (!parent) return;
       const fresh = specs.filter((s) => !metaRef.current.has(s.id));
       if (fresh.length === 0) return;
-      const placed: Placed[] = placeChildren(
-        parentMeta,
-        parentMeta.depth,
-        fresh.length
-      );
 
       const newNodes: Node[] = [];
       const newEdges: Edge[] = [];
-      fresh.forEach((s, i) => {
-        const p = placed[i];
+      fresh.forEach((s) => {
         metaRef.current.set(s.id, {
-          ...s.m,
-          x: p.x,
-          y: p.y,
-          angle: p.angle,
+          kind: s.m.kind,
+          depth: s.m.depth,
+          parent: parentId,
+          children: [],
+          hue: s.m.hue,
+          tag: s.m.tag,
+          artistId: s.m.artistId,
           expanded: false,
         });
+        parent.children.push(s.id);
         newNodes.push({
           id: s.id,
           type: "tree",
-          position: { x: p.x, y: p.y },
+          position: { x: 0, y: 0 },
           data: s.data as unknown as Record<string, unknown>,
         });
         newEdges.push({
@@ -96,32 +132,25 @@ function Experience() {
           sourceHandle: "s",
           targetHandle: "t",
           animated: true,
-          style: {
-            stroke: `hsl(${s.m.hue} 70% 60%)`,
-            color: `hsl(${s.m.hue} 70% 60%)`,
-            opacity: 0.7,
-          },
+          style: { stroke: `hsl(${s.m.hue} 70% 60%)`, opacity: 0.7 },
         });
       });
       setNodes((nds) => [...nds, ...newNodes]);
       setEdges((eds) => [...eds, ...newEdges]);
-      refit();
+      relayout();
     },
-    [setNodes, setEdges, refit]
+    [setNodes, setEdges, relayout]
   );
 
-  // --- Initial load: root + genre ring -----------------------------------
-  useEffect(() => {
-    let active = true;
-    loadCore().then(({ meta, genres }) => {
-      if (!active) return;
-      setMeta(meta);
-
+  // Build the initial root + genre ring.
+  const seed = useCallback(
+    (genres: { tag: string; label: string }[]) => {
+      metaRef.current = new Map();
       metaRef.current.set("root", {
+        kind: "root",
         depth: 0,
-        angle: -Math.PI / 2,
-        x: 0,
-        y: 0,
+        parent: null,
+        children: [],
         hue: 255,
         expanded: true,
       });
@@ -136,33 +165,26 @@ function Experience() {
           depth: 0,
         } as unknown as Record<string, unknown>,
       };
-      setNodes([rootNode]);
-
-      // place genres around the root
-      const placed = placeChildren(
-        metaRef.current.get("root")!,
-        0,
-        genres.length
-      );
-      const gNodes: Node[] = [];
+      const gNodes: Node[] = [rootNode];
       const gEdges: Edge[] = [];
-      genres.forEach((g: Genre, i) => {
+      const root = metaRef.current.get("root")!;
+      genres.forEach((g) => {
         const id = `g:${g.tag}`;
         const hue = hueForGenre(g.tag);
-        const p = placed[i];
         metaRef.current.set(id, {
+          kind: "genre",
           depth: 1,
-          angle: p.angle,
-          x: p.x,
-          y: p.y,
+          parent: "root",
+          children: [],
           hue,
           tag: g.tag,
           expanded: false,
         });
+        root.children.push(id);
         gNodes.push({
           id,
           type: "tree",
-          position: { x: p.x, y: p.y },
+          position: { x: 0, y: 0 },
           data: {
             kind: "genre",
             label: g.label,
@@ -181,10 +203,21 @@ function Experience() {
           style: { stroke: `hsl(${hue} 70% 60%)`, opacity: 0.6 },
         });
       });
-      setNodes((nds) => [...nds, ...gNodes]);
+      setNodes(gNodes);
       setEdges(gEdges);
+      relayout();
       setReady(true);
-      refit();
+    },
+    [setNodes, setEdges, relayout]
+  );
+
+  // --- Initial load ------------------------------------------------------
+  useEffect(() => {
+    let active = true;
+    loadCore().then(({ meta, genres }) => {
+      if (!active) return;
+      setMeta(meta);
+      seed(genres);
     });
     return () => {
       active = false;
@@ -233,7 +266,7 @@ function Experience() {
               depth: 2,
               canExpand: true,
             },
-            m: { depth: 2, hue: m.hue, tag: c.tag },
+            m: { kind: "tag", depth: 2, hue: m.hue, tag: c.tag },
           }))
         );
         return;
@@ -256,7 +289,7 @@ function Experience() {
               subtitle: a.tags.slice(0, 2).join(" · "),
               liked: likedIds.includes(a.id),
             },
-            m: { depth: 3, hue: m.hue, artistId: a.id },
+            m: { kind: "artist", depth: 3, hue: m.hue, artistId: a.id },
           }))
         );
         return;
@@ -270,21 +303,21 @@ function Experience() {
         );
         if (!m.expanded) {
           markExpanded(node.id);
-          const recs = await relatedArtists(id);
+          const recs = (await relatedArtists(id)).slice(0, 6);
           grow(
             node.id,
-            recs.slice(0, 6).map((a: Artist) => ({
+            recs.map((a: Artist) => ({
               id: `${node.id}>a:${a.id}`,
               data: {
                 kind: "artist",
                 label: a.name,
                 hue: m.hue,
-                depth: (m.depth ?? 3) + 1,
+                depth: m.depth + 1,
                 subtitle: a.tags.slice(0, 2).join(" · "),
                 recommended: true,
                 liked: likedIds.includes(a.id),
               },
-              m: { depth: (m.depth ?? 3) + 1, hue: m.hue, artistId: a.id },
+              m: { kind: "artist", depth: m.depth + 1, hue: m.hue, artistId: a.id },
             }))
           );
         }
@@ -294,78 +327,10 @@ function Experience() {
   );
 
   const reset = useCallback(() => {
-    metaRef.current = new Map();
-    setNodes([]);
-    setEdges([]);
     setLikedIds([]);
     setReady(false);
-    // re-trigger initial load
-    loadCore().then(({ genres }) => {
-      metaRef.current.set("root", {
-        depth: 0,
-        angle: -Math.PI / 2,
-        x: 0,
-        y: 0,
-        hue: 255,
-        expanded: true,
-      });
-      setNodes([
-        {
-          id: "root",
-          type: "tree",
-          position: { x: 0, y: 0 },
-          data: {
-            kind: "root",
-            label: "Your\nTaste",
-            hue: 255,
-            depth: 0,
-          } as unknown as Record<string, unknown>,
-        },
-      ]);
-      const placed = placeChildren(metaRef.current.get("root")!, 0, genres.length);
-      const gNodes: Node[] = [];
-      const gEdges: Edge[] = [];
-      genres.forEach((g, i) => {
-        const id = `g:${g.tag}`;
-        const hue = hueForGenre(g.tag);
-        const p = placed[i];
-        metaRef.current.set(id, {
-          depth: 1,
-          angle: p.angle,
-          x: p.x,
-          y: p.y,
-          hue,
-          tag: g.tag,
-          expanded: false,
-        });
-        gNodes.push({
-          id,
-          type: "tree",
-          position: { x: p.x, y: p.y },
-          data: {
-            kind: "genre",
-            label: g.label,
-            hue,
-            depth: 1,
-            canExpand: true,
-          } as unknown as Record<string, unknown>,
-        });
-        gEdges.push({
-          id: `e:root->${id}`,
-          source: "root",
-          target: id,
-          sourceHandle: "s",
-          targetHandle: "t",
-          animated: true,
-          style: { stroke: `hsl(${hue} 70% 60%)`, opacity: 0.6 },
-        });
-      });
-      setNodes((nds) => [...nds, ...gNodes]);
-      setEdges(gEdges);
-      setReady(true);
-      refit();
-    });
-  }, [setNodes, setEdges, refit]);
+    loadCore().then(({ genres }) => seed(genres));
+  }, [seed]);
 
   const likedArtists = useMemo(() => likedIds, [likedIds]);
 
@@ -380,7 +345,8 @@ function Experience() {
           onNodeClick={onNodeClick}
           nodeTypes={nodeTypes}
           nodeOrigin={[0.5, 0.5]}
-          minZoom={0.2}
+          nodesDraggable={false}
+          minZoom={0.1}
           maxZoom={2}
           proOptions={{ hideAttribution: true }}
           className="tree-canvas"
@@ -393,7 +359,6 @@ function Experience() {
           />
         </ReactFlow>
 
-        {/* Header overlay */}
         <header className="pointer-events-none absolute left-5 top-5 z-10 max-w-md">
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-white">
             Sonus
@@ -419,9 +384,7 @@ function Experience() {
       <Sidebar
         meta={meta}
         likedIds={likedArtists}
-        onUnlike={(id) =>
-          setLikedIds((prev) => prev.filter((x) => x !== id))
-        }
+        onUnlike={(id) => setLikedIds((prev) => prev.filter((x) => x !== id))}
         onReset={reset}
       />
     </div>
