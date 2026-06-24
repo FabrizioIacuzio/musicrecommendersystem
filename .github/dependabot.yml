@@ -11,6 +11,19 @@ updates:
     groups:
       npm-dependencies:
         patterns: ["*"]
+    # Toolchain majors (eslint 10, TypeScript 6, @types bumps) are breaking and
+    # need a deliberate migration, not an auto-PR. Allow their minor/patch only.
+    ignore:
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

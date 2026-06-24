@@ -1,0 +1,67 @@
+{
+  "eda": {
+    "generated_at": "2026-06-24T22:13:44.988404+00:00",
+    "dataset": {
+      "users": 1892,
+      "artists": 17632,
+      "listening_events": 92834,
+      "tags": 11946,
+      "tag_assignments": 186479,
+      "friend_edges": 25434
+    },
+    "sparsity": {
+      "possible_user_artist_pairs": 33359744,
+      "observed_user_artist_density": 0.002783
+    },
+    "listening_weights": {
+      "total": 69183975,
+      "mean": 745.244,
+      "median": 260.0,
+      "max": 352698,
+      "p25": 107.0,
+      "p75": 614.0,
+      "p90": 1387.0,
+      "p99": 7228.01
+    },
+    "profile_lengths": {
+      "artists_per_user": {
+        "p25": 50.0,
+        "median": 50.0,
+        "p75": 50.0,
+        "p90": 50.0,
+        "p99": 50.0
+      },
+      "listeners_per_artist": {
+        "p25": 1.0,
+        "median": 1.0,
+        "p75": 3.0,
+        "p90": 8.0,
+        "p99": 81.0
+      }
+    },
+    "tagging": {
+      "artists_with_at_least_one_tag": 12523,
+      "artist_tag_coverage": 0.710243,
+      "tag_assignments_per_user": {
+        "p25": 7.0,
+        "median": 20.0,
+        "p75": 70.25,
+        "p90": 275.9,
+        "p99": 1140.06
+      }
+    }
+  },
+  "preprocessing": {
+    "split": "leave-one-out by user",
+    "policy": "Hold out one interaction for users with at least two listened artists; avoid holding out artist IDs that would disappear from training.",
+    "min_interactions_per_test_user": 2,
+    "seed": 42,
+    "eligible_users": 1884,
+    "train_events": 90951,
+    "test_events": 1883,
+    "test_users": 1883,
+    "train_users": 1892,
+    "train_artists": 17632,
+    "test_artists_seen_in_train": true
+  }
+}

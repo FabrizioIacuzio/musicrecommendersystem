@@ -1,0 +1,35 @@
+name: Semgrep
+
+# Static application security testing (SAST). Unlike CodeQL, Semgrep's OSS
+# engine runs for free on PRIVATE repositories with no GitHub Advanced Security
+# and no account/token. It fails the job only on rule findings, so a clean tree
+# stays green.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # weekly, Mondays 06:00 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: Scan (security)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Semgrep security scan
+        run: >-
+          semgrep scan
+          --config p/security-audit
+          --config p/secrets
+          --config p/react
+          --error
+          --metrics off

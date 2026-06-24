@@ -8,7 +8,7 @@ branches. The tree *is* the recommendation surface.
 Built for the **Esade Recommender Systems** individual project (music track),
 expanded week-by-week as new techniques are introduced.
 
-> **Live:** deployed on Vercel (see the repo's Deployments).
+> **Live:** https://musicrecommendersystem.vercel.app/
 > **Dataset:** [Last.fm HetRec 2011](https://grouplens.org/datasets/hetrec-2011/)
 > (1,892 users · 17,632 artists · 11,946 tags). Non-commercial use.
 
@@ -57,6 +57,9 @@ python -m venv .venv
 # Windows:  .venv\Scripts\activate     macOS/Linux:  source .venv/bin/activate
 pip install -r requirements.txt
 python src/build_artifacts.py
+
+# Week 2 EDA/preprocessing checkpoint:
+python src/week2_eda_preprocessing.py
 ```
 
 ### 2. Run the web app
@@ -77,7 +80,7 @@ The tree is the constant; each week plugs a new recommender into it.
 |------|--------|--------|-------------------|
 | 1 | **Prototype UI + non-personalised baseline** | ✅ done | popularity feed; genre/tag browse tree |
 | 1 | **Content-based (tag TF-IDF cosine)** | ✅ done | "★ recommended" branches when you like an artist |
-| 2 | Setup + EDA + preprocessing | ⬜ | `ml/notebooks/` |
+| 2 | Setup + EDA + preprocessing | ✅ done | `ml/src/week2_eda_preprocessing.py`; `ml/export/week2_eda_preprocessing_summary.md` |
 | 3 | Collaborative filtering (item/user kNN) | ⬜ | new branch type |
 | 4 | Matrix factorisation (implicit ALS) | ⬜ | new branch type |
 | 5 | Evaluation (precision@k, diversity, novelty, coverage) | ⬜ | method comparison |
@@ -88,3 +91,17 @@ Cantador, Brusilovsky, Kuflik. *2nd Workshop on Information Heterogeneity and
 Fusion in Recommender Systems (HetRec 2011)* at RecSys 2011. Last.fm data,
 non-commercial use. The raw `data/` directory is **not** committed; rebuild
 artifacts with `ml/src/build_artifacts.py`.
+
+## Week 2 checkpoint
+
+`ml/src/week2_eda_preprocessing.py` computes the real-data EDA summary and the
+first reusable preprocessing split. Current evidence:
+
+- 1,892 users, 17,632 artists, 92,834 user-artist listening events.
+- Observed user-artist density: 0.002783.
+- Median user profile length: 50 artists; median listeners per artist: 1.
+- Leave-one-out split: 90,951 train events and 1,883 test events, with every
+  test artist still represented in training.
+
+See `ml/export/week2_eda_preprocessing_summary.md` for the full generated
+summary.
