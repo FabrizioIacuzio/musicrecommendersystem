@@ -60,6 +60,7 @@ function Experience() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [likedIds, setLikedIds] = useState<number[]>([]);
   const [ready, setReady] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   // Forest: tab metadata in state (drives the switcher), full snapshots in a ref.
   const [trees, setTrees] = useState<{ id: string; name: string }[]>([]);
@@ -83,10 +84,19 @@ function Experience() {
   const { fitView } = useReactFlow();
 
   const refit = useCallback(() => {
+    const isPhone = window.matchMedia("(max-width: 767px)").matches;
     requestAnimationFrame(() =>
-      fitView({ padding: 0.16, duration: 520, maxZoom: 1.1 })
+      fitView({
+        padding: isPhone ? 0.24 : 0.16,
+        duration: 520,
+        maxZoom: isPhone ? 0.72 : 1.1,
+      })
     );
   }, [fitView]);
+
+  const scheduleRefit = useCallback(() => {
+    window.setTimeout(refit, 80);
+  }, [refit]);
 
   // Recompute clean radial positions for the whole tree, then relax overlaps.
   const relayout = useCallback(() => {
@@ -239,10 +249,10 @@ function Experience() {
       setEdges(gEdges);
       setLikedIds([]);
       relayout();
-      refit(); // a fresh tree is centred once; later expansions don't re-zoom
+      scheduleRefit(); // centre after React Flow receives the laid-out nodes
       setReady(true);
     },
-    [setNodes, setEdges, setLikedIds, relayout, refit]
+    [setNodes, setEdges, setLikedIds, relayout, scheduleRefit]
   );
 
   // Capture the live (active) tree so it survives while another is developed.
@@ -388,9 +398,9 @@ function Experience() {
       setNodes(snap.nodes);
       setEdges(snap.edges);
       setLikedIds(snap.likedIds);
-      refit();
+      scheduleRefit();
     },
-    [setNodes, setEdges, setLikedIds, refit]
+    [setNodes, setEdges, setLikedIds, scheduleRefit]
   );
 
   // Plant a new tree: keep the current one in memory, start a fresh seed.
@@ -429,8 +439,8 @@ function Experience() {
   const likedArtists = useMemo(() => likedIds, [likedIds]);
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden md:flex-row">
-      <div className="relative h-[62dvh] min-h-0 w-full flex-none md:h-full md:flex-1">
+    <div className="relative h-full w-full overflow-hidden md:flex md:flex-row">
+      <div className="relative h-full min-h-0 w-full md:h-full md:flex-1">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -453,17 +463,33 @@ function Experience() {
           />
         </ReactFlow>
 
-        <header className="pointer-events-none absolute left-3 top-3 z-10 max-w-[calc(100%-1.5rem)] md:left-5 md:top-5 md:max-w-sm">
+        <header className="pointer-events-none absolute left-3 top-3 z-10 max-w-[calc(100%-8.75rem)] md:left-5 md:top-5 md:max-w-sm">
           <h1 className="font-[family-name:var(--font-display)] text-xl font-bold tracking-tight text-white md:text-2xl">
             Sonus
           </h1>
-          <p className="mt-1 hidden text-sm text-white/55 sm:block">
+          <p className="mt-1 hidden text-sm text-white/55 md:block">
             Grow your taste as a living tree. Pick a genre → a style → an
             artist. Each artist you{" "}
             <span className="text-white/80">like</span> sprouts new
             recommendations.
           </p>
         </header>
+
+        <button
+          type="button"
+          onClick={() => setProfileOpen((open) => !open)}
+          className="absolute right-3 top-3 z-20 flex h-10 items-center gap-2 rounded-full border border-white/12 bg-[#10101a]/85 px-3 text-xs font-semibold text-white/85 shadow-lg shadow-black/20 backdrop-blur-md transition-colors hover:bg-white/10 md:hidden"
+          aria-controls="taste-profile-sidebar"
+          aria-expanded={profileOpen}
+        >
+          <span className="flex h-2 w-2 rounded-full bg-[#8fe0a6]" />
+          Profile
+          {likedIds.length > 0 && (
+            <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[10px] tabular-nums text-white/80">
+              {likedIds.length}
+            </span>
+          )}
+        </button>
 
         <TreeSwitcher
           trees={trees}
@@ -483,11 +509,22 @@ function Experience() {
         )}
       </div>
 
+      {profileOpen && (
+        <button
+          type="button"
+          className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] md:hidden"
+          aria-label="Hide taste profile"
+          onClick={() => setProfileOpen(false)}
+        />
+      )}
+
       <Sidebar
         meta={meta}
         likedIds={likedArtists}
         onUnlike={(id) => setLikedIds((prev) => prev.filter((x) => x !== id))}
         onNewTree={plantNewTree}
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
       />
     </div>
   );

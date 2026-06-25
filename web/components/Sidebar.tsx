@@ -32,11 +32,15 @@ export function Sidebar({
   likedIds,
   onUnlike,
   onNewTree,
+  open,
+  onClose,
 }: {
   meta: Meta | null;
   likedIds: number[];
   onUnlike: (id: number) => void;
   onNewTree: () => void;
+  open: boolean;
+  onClose: () => void;
 }) {
   const [liked, setLiked] = useState<Artist[]>([]);
   const [recs, setRecs] = useState<Artist[]>([]);
@@ -53,18 +57,35 @@ export function Sidebar({
   const personalised = likedIds.length > 0;
 
   return (
-    <aside className="flex h-[38dvh] min-h-0 w-full shrink-0 flex-col border-t border-white/10 bg-[#0b0b12]/95 md:h-full md:w-[340px] md:border-l md:border-t-0">
+    <aside
+      id="taste-profile-sidebar"
+      className={`fixed inset-y-0 right-0 z-40 flex h-dvh min-h-0 w-full max-w-[430px] shrink-0 flex-col border-l border-white/10 bg-[#0b0b12]/95 shadow-[-24px_0_70px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-transform duration-300 md:static md:h-full md:w-[340px] md:max-w-none md:translate-x-0 md:shadow-none ${
+        open ? "translate-x-0" : "translate-x-full"
+      }`}
+    >
       <div className="border-b border-white/10 px-4 py-3 md:px-5 md:py-4">
-        <h2 className="font-[family-name:var(--font-display)] text-lg font-semibold text-white">
-          Your taste profile
-        </h2>
-        <p className="mt-0.5 text-xs text-white/45">
-          {likedIds.length === 0
-            ? "Like artists in the tree to build your profile."
-            : `${likedIds.length} liked ${
-                likedIds.length === 1 ? "artist" : "artists"
-              }`}
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="font-[family-name:var(--font-display)] text-lg font-semibold text-white">
+              Your taste profile
+            </h2>
+            <p className="mt-0.5 text-xs text-white/45">
+              {likedIds.length === 0
+                ? "Like artists in the tree to build your profile."
+                : `${likedIds.length} liked ${
+                    likedIds.length === 1 ? "artist" : "artists"
+                  }`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white md:hidden"
+            aria-label="Hide taste profile"
+          >
+            ×
+          </button>
+        </div>
         {liked.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {liked.map((a) => (

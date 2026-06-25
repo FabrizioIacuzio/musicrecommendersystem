@@ -11,22 +11,38 @@ test("home route owns a fixed mobile viewport shell", async () => {
   assert.match(page, /overflow-hidden/);
 });
 
-test("tree experience stacks canvas and recommendations on phones", async () => {
+test("tree experience keeps the canvas full height on phones", async () => {
   const source = await read("components/TreeExperience.tsx");
 
-  assert.match(source, /flex-col/);
-  assert.match(source, /md:flex-row/);
-  assert.match(source, /h-\[62dvh\]/);
+  assert.match(source, /relative h-full w-full overflow-hidden/);
+  assert.match(source, /relative h-full min-h-0 w-full/);
   assert.match(source, /md:h-full/);
+  assert.doesNotMatch(source, /h-\[62dvh\]/);
 });
 
-test("recommendation sidebar becomes a bottom phone panel", async () => {
+test("taste profile is a hideable full-width off-canvas sidebar on phones", async () => {
   const source = await read("components/Sidebar.tsx");
+  const experience = await read("components/TreeExperience.tsx");
 
+  assert.match(source, /fixed inset-y-0 right-0 z-40/);
   assert.match(source, /w-full/);
-  assert.match(source, /h-\[38dvh\]/);
+  assert.match(source, /max-w-\[430px\]/);
+  assert.match(source, /translate-x-full/);
+  assert.match(source, /md:static/);
   assert.match(source, /md:h-full/);
   assert.match(source, /md:w-\[340px\]/);
+  assert.match(source, /md:max-w-none/);
+  assert.doesNotMatch(source, /w-\[min\(88vw,360px\)\]/);
+  assert.match(experience, /profileOpen/);
+  assert.match(experience, /aria-expanded/);
+  assert.match(experience, /setProfileOpen/);
+});
+
+test("mobile header copy stays off phone app chrome", async () => {
+  const source = await read("components/TreeExperience.tsx");
+
+  assert.match(source, /md:block/);
+  assert.doesNotMatch(source, /sm:block/);
 });
 
 test("tree switcher moves away from the mobile header and controls", async () => {
