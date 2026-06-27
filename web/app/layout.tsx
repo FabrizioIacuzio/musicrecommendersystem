@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Inter } from "next/font/google";
 import "./globals.css";
 
@@ -16,6 +16,15 @@ export const metadata: Metadata = {
   title: "Sonus · a music taste tree",
   description:
     "Grow your music taste as a living tree — a recommender prototype on the Last.fm HetRec 2011 dataset.",
+};
+
+// Mobile: match the phone browser chrome to the dark app and handle notches.
+export const viewport: Viewport = {
+  themeColor: "#07070b",
+  colorScheme: "dark",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

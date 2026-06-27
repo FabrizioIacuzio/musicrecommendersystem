@@ -52,3 +52,12 @@ test("tree switcher moves away from the mobile header and controls", async () =>
   assert.match(source, /md:top-5/);
   assert.match(source, /md:max-w-\[60%\]/);
 });
+
+test("liked-artist chips are height-capped so Recommended keeps its space", async () => {
+  const source = await read("components/Sidebar.tsx");
+
+  // The chips block scrolls within a bounded box instead of growing.
+  assert.match(source, /max-h-28 flex-wrap[^"]*overflow-y-auto/);
+  // The Recommended panel can shrink-and-scroll inside the flex column.
+  assert.match(source, /min-h-0 flex-1 overflow-y-auto/);
+});

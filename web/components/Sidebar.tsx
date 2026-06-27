@@ -87,7 +87,9 @@ export function Sidebar({
           </button>
         </div>
         {liked.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          // Cap the liked-artist chips so a long profile scrolls inside its own
+          // box instead of growing and pushing "Recommended" off-screen.
+          <div className="mt-3 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto thin-scroll pr-1">
             {liked.map((a) => (
               <button
                 key={a.id}
@@ -106,7 +108,7 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto thin-scroll px-4 py-3 md:px-5 md:py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto thin-scroll px-4 py-3 md:px-5 md:py-4">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-white">Recommended</h3>
           <span
