@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "@xyflow/react/dist/style.css";
 
 :root {
   --background: #07070b;
@@ -29,6 +28,7 @@ body {
 .tree-canvas {
   background-color: #07070b;
   background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.12) 1px, transparent 1px),
     radial-gradient(
       ellipse 70% 60% at 50% 45%,
       rgba(80, 70, 160, 0.18),
@@ -39,21 +39,8 @@ body {
       rgba(160, 60, 120, 0.1),
       transparent 70%
     );
-}
-
-.react-flow__background {
-  opacity: 0.5;
-}
-
-/* Nodes glide to their new spot when the tree re-balances on each expansion. */
-.react-flow__node {
-  transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-/* Edges read like glowing branches. */
-.react-flow__edge-path {
-  stroke-width: 2;
-  filter: drop-shadow(0 0 4px currentColor);
+  background-size: 28px 28px, 100% 100%, 100% 100%;
+  background-position: -14px -14px, 0 0, 0 0;
 }
 
 /* Node mount animation: each branch "grows" into place. */
@@ -86,16 +73,6 @@ body {
 
 .pulse-once {
   animation: pulse-ring 0.7s ease-out 1;
-}
-
-/* Hide the default React Flow handles; edges still attach to them. */
-.rf-handle {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.react-flow__attribution {
-  display: none;
 }
 
 /* Thin custom scrollbars in the side panel. */
