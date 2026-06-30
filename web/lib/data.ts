@@ -2,7 +2,14 @@
 // /public/data and caches them in module scope. The app is fully static:
 // no server code runs at request time, so it stays online with zero cold start.
 
-import type { Artist, Genre, Meta, TagTreeNode } from "./types";
+import type {
+  Artist,
+  Genre,
+  Meta,
+  MethodInfo,
+  RecommenderMethod,
+  TagTreeNode,
+} from "./types";
 
 type Catalog = Record<string, Artist>;
 type TagTree = Record<string, TagTreeNode>;
@@ -16,6 +23,9 @@ let tagTreeCache: TagTree | null = null;
 let catalogCache: Catalog | null = null;
 let artistsByTagCache: ArtistsByTag | null = null;
 let relatedCache: Related | null = null;
+let collaborativeRelatedCache: Related | null = null;
+let matrixRelatedCache: Related | null = null;
+let methodsCache: MethodInfo[] | null = null;
 
 async function getJSON<T>(file: string): Promise<T> {
   const res = await fetch(`/data/${file}`, { cache: "force-cache" });
@@ -42,6 +52,17 @@ async function ensureExpansionData() {
   if (!artistsByTagCache)
     artistsByTagCache = await getJSON<ArtistsByTag>("artistsByTag.json");
   if (!relatedCache) relatedCache = await getJSON<Related>("related.json");
+  if (!collaborativeRelatedCache)
+    collaborativeRelatedCache = await getJSON<Related>(
+      "collaborativeRelated.json"
+    );
+  if (!matrixRelatedCache)
+    matrixRelatedCache = await getJSON<Related>("matrixRelated.json");
+}
+
+export async function loadMethods(): Promise<MethodInfo[]> {
+  if (!methodsCache) methodsCache = await getJSON<MethodInfo[]>("methods.json");
+  return methodsCache;
 }
 
 export function getArtist(id: number): Artist | undefined {
@@ -70,10 +91,19 @@ export async function artistsForTag(tag: string): Promise<Artist[]> {
   return hydrate(artistsByTagCache![tag] ?? []);
 }
 
-// Content-based: related artists for a given artist.
-export async function relatedArtists(id: number): Promise<Artist[]> {
+function neighborsForMethod(method: RecommenderMethod): Related {
+  if (method === "collaborative") return collaborativeRelatedCache ?? {};
+  if (method === "matrix") return matrixRelatedCache ?? {};
+  return relatedCache ?? {};
+}
+
+// Related artists for a given artist and method.
+export async function relatedArtists(
+  id: number,
+  method: RecommenderMethod = "content"
+): Promise<Artist[]> {
   await ensureExpansionData();
-  return hydrate(relatedCache![String(id)] ?? []);
+  return hydrate(neighborsForMethod(method)[String(id)] ?? []);
 }
 
 // Resolve a list of artist ids to full objects (loads catalog if needed).
@@ -93,19 +123,22 @@ export async function popularArtists(n = 12): Promise<Artist[]> {
 // content-based neighbours of everything they liked (simple but real).
 export async function recommendFromLikes(
   likedIds: number[],
-  n = 12
+  n = 12,
+  method: RecommenderMethod = "content"
 ): Promise<Artist[]> {
   await ensureExpansionData();
   if (likedIds.length === 0) return popularArtists(n);
   const liked = new Set(likedIds);
   const score = new Map<number, number>();
+  const relatedForMethod = neighborsForMethod(method);
   likedIds.forEach((id) => {
-    (relatedCache![String(id)] ?? []).forEach((nid, rank) => {
+    (relatedForMethod[String(id)] ?? []).forEach((nid, rank) => {
       if (liked.has(nid)) return;
       // earlier neighbours weigh more
-      score.set(nid, (score.get(nid) ?? 0) + (1 - rank / 20));
+      score.set(nid, (score.get(nid) ?? 0) + 1 / (rank + 1));
     });
   });
+  if (score.size === 0) return popularArtists(n);
   const ranked = [...score.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, n)

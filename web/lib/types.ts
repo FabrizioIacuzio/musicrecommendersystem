@@ -43,5 +43,14 @@ export type Meta = {
   method: string;
 };
 
+export type RecommenderMethod = "content" | "collaborative" | "matrix";
+
+export type MethodInfo = {
+  id: RecommenderMethod;
+  label: string;
+  shortLabel: string;
+  description: string;
+};
+
 // Kinds of nodes that can live on the canvas.
 export type NodeKind = "root" | "genre" | "tag" | "artist";

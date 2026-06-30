@@ -20,6 +20,19 @@ test("tree experience keeps the canvas full height on phones", async () => {
   assert.doesNotMatch(source, /h-\[62dvh\]/);
 });
 
+test("tree canvas uses direct mouse and touch handlers for map interaction", async () => {
+  const source = await read("components/TreeExperience.tsx");
+
+  assert.match(source, /onMouseDown/);
+  assert.match(source, /onTouchStart/);
+  assert.match(source, /onTouchMove/);
+  assert.match(source, /window\.addEventListener\("mousemove"/);
+  assert.match(source, /data-tree-control/);
+  assert.doesNotMatch(source, /setPointerCapture/);
+  assert.doesNotMatch(source, /releasePointerCapture/);
+  assert.doesNotMatch(source, /onPointerDown/);
+});
+
 test("taste profile is a hideable full-width off-canvas sidebar on phones", async () => {
   const source = await read("components/Sidebar.tsx");
   const experience = await read("components/TreeExperience.tsx");

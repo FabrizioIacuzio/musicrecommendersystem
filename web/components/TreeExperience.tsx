@@ -219,7 +219,9 @@ function CanvasTreeNode({
     return (
       <button
         type="button"
-        onPointerDown={(event) => event.stopPropagation()}
+        data-tree-control="true"
+        onMouseDown={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
         onClick={activate}
         className="flex h-24 w-24 cursor-pointer items-center justify-center rounded-full text-center font-[family-name:var(--font-display)] text-sm font-semibold tracking-wide text-white"
         style={{
@@ -238,7 +240,9 @@ function CanvasTreeNode({
     return (
       <button
         type="button"
-        onPointerDown={(event) => event.stopPropagation()}
+        data-tree-control="true"
+        onMouseDown={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
         onClick={activate}
         className="flex cursor-pointer items-center gap-2 rounded-full px-5 py-3 font-[family-name:var(--font-display)] text-base font-semibold capitalize text-white transition-transform hover:scale-105 active:scale-95"
         style={{
@@ -256,7 +260,9 @@ function CanvasTreeNode({
     return (
       <button
         type="button"
-        onPointerDown={(event) => event.stopPropagation()}
+        data-tree-control="true"
+        onMouseDown={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
         onClick={activate}
         className="flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium capitalize text-white/90 backdrop-blur-sm transition-transform hover:scale-105 active:scale-95"
         style={{
@@ -280,7 +286,9 @@ function CanvasTreeNode({
   return (
     <button
       type="button"
-      onPointerDown={(event) => event.stopPropagation()}
+      data-tree-control="true"
+      onMouseDown={(event) => event.stopPropagation()}
+      onTouchStart={(event) => event.stopPropagation()}
       onClick={activate}
       className="relative flex w-44 cursor-pointer items-center gap-3 rounded-2xl border bg-white/[0.04] px-3 py-2.5 text-left backdrop-blur-md transition-transform hover:scale-[1.04] active:scale-95"
       style={{
@@ -332,12 +340,12 @@ function TreeCanvasLayer({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const dragRef = useRef<{
-    pointerId: number;
     startX: number;
     startY: number;
     panX: number;
     panY: number;
   } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
     const element = ref.current;
@@ -411,39 +419,80 @@ function TreeCanvasLayer({
     setZoom(1);
   }, []);
 
+  useEffect(() => {
+    const handleMouseMove = (event: MouseEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      event.preventDefault();
+      setPan({
+        x: drag.panX + event.clientX - drag.startX,
+        y: drag.panY + event.clientY - drag.startY,
+      });
+    };
+
+    const stopDragging = () => {
+      if (!dragRef.current) return;
+      dragRef.current = null;
+      setIsDragging(false);
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", stopDragging);
+    window.addEventListener("mouseleave", stopDragging);
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", stopDragging);
+      window.removeEventListener("mouseleave", stopDragging);
+    };
+  }, []);
+
   return (
     <div
       ref={ref}
-      className="absolute inset-0 z-[8] cursor-grab touch-none active:cursor-grabbing"
-      onPointerDown={(event) => {
+      className={`tree-map-layer absolute inset-0 z-[8] touch-none ${isDragging ? "is-panning cursor-grabbing" : "cursor-grab"}`}
+      onMouseDown={(event) => {
         if (event.button !== 0) return;
+        if ((event.target as HTMLElement).closest("[data-tree-control]")) return;
+        event.preventDefault();
         dragRef.current = {
-          pointerId: event.pointerId,
           startX: event.clientX,
           startY: event.clientY,
           panX: pan.x,
           panY: pan.y,
         };
-        event.currentTarget.setPointerCapture(event.pointerId);
+        setIsDragging(true);
       }}
-      onPointerMove={(event) => {
+      onTouchStart={(event) => {
+        if ((event.target as HTMLElement).closest("[data-tree-control]")) return;
+        const touch = event.touches[0];
+        if (!touch) return;
+        dragRef.current = {
+          startX: touch.clientX,
+          startY: touch.clientY,
+          panX: pan.x,
+          panY: pan.y,
+        };
+        setIsDragging(true);
+      }}
+      onTouchMove={(event) => {
         const drag = dragRef.current;
-        if (!drag || drag.pointerId !== event.pointerId) return;
+        const touch = event.touches[0];
+        if (!drag || !touch) return;
+        event.preventDefault();
         setPan({
-          x: drag.panX + event.clientX - drag.startX,
-          y: drag.panY + event.clientY - drag.startY,
+          x: drag.panX + touch.clientX - drag.startX,
+          y: drag.panY + touch.clientY - drag.startY,
         });
       }}
-      onPointerUp={(event) => {
-        if (dragRef.current?.pointerId === event.pointerId) {
+      onTouchEnd={() => {
+        if (dragRef.current) {
           dragRef.current = null;
-          event.currentTarget.releasePointerCapture(event.pointerId);
+          setIsDragging(false);
         }
       }}
-      onPointerCancel={(event) => {
-        if (dragRef.current?.pointerId === event.pointerId) {
-          dragRef.current = null;
-        }
+      onTouchCancel={() => {
+        dragRef.current = null;
+        setIsDragging(false);
       }}
       onWheel={(event) => {
         event.preventDefault();
@@ -474,12 +523,14 @@ function TreeCanvasLayer({
             })}
           </svg>
 
-          {nodes.map((node) => {
+          {nodes.map((node, index) => {
             const position = view.toScreen(node.position);
+            const data = node.data as unknown as TreeNodeData;
+            const delay = Math.min(360, data.depth * 80 + index * 12);
             return (
               <div
                 key={node.id}
-                className="absolute cursor-auto"
+                className="tree-node-position absolute cursor-auto"
                 style={{
                   left: position.x,
                   top: position.y,
@@ -487,15 +538,19 @@ function TreeCanvasLayer({
                   transformOrigin: "center",
                 }}
               >
-                <CanvasTreeNode node={node} onClick={onNodeClick} />
+                <div className="node-grow" style={{ animationDelay: `${delay}ms` }}>
+                  <CanvasTreeNode node={node} onClick={onNodeClick} />
+                </div>
               </div>
             );
           })}
         </>
       )}
       <div
+        data-tree-control="true"
         className="absolute bottom-16 left-5 flex flex-col overflow-hidden border border-white/10 bg-white/5 text-white shadow-lg shadow-black/20 md:bottom-5"
-        onPointerDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
         onWheel={(event) => event.stopPropagation()}
       >
         <button

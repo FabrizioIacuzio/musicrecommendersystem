@@ -1,9 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getArtistsByIds, recommendFromLikes } from "@/lib/data";
+import { getArtistsByIds, loadMethods, recommendFromLikes } from "@/lib/data";
 import { hueForGenre, genreColor, initials } from "@/lib/layout";
-import type { Artist, Meta } from "@/lib/types";
+import type {
+  Artist,
+  Meta,
+  MethodInfo,
+  RecommenderMethod,
+} from "@/lib/types";
 
 function hueFor(a: Artist): number {
   return hueForGenre(a.tags[0] ?? "");
@@ -27,6 +32,27 @@ function Avatar({ a }: { a: Artist }) {
   );
 }
 
+const METHOD_FALLBACK: MethodInfo[] = [
+  {
+    id: "content",
+    label: "Content-based",
+    shortLabel: "Tags",
+    description: "Tag TF-IDF cosine similarity between artists.",
+  },
+  {
+    id: "collaborative",
+    label: "Collaborative item-kNN",
+    shortLabel: "Collaborative",
+    description: "Artists similar by shared listener behaviour.",
+  },
+  {
+    id: "matrix",
+    label: "Matrix factorisation SVD",
+    shortLabel: "Matrix",
+    description: "Artists close in a latent factor space.",
+  },
+];
+
 export function Sidebar({
   meta,
   likedIds,
@@ -44,17 +70,32 @@ export function Sidebar({
 }) {
   const [liked, setLiked] = useState<Artist[]>([]);
   const [recs, setRecs] = useState<Artist[]>([]);
+  const [method, setMethod] = useState<RecommenderMethod>("content");
+  const [methods, setMethods] = useState<MethodInfo[]>(METHOD_FALLBACK);
+
+  useEffect(() => {
+    let active = true;
+    loadMethods()
+      .then((m) => active && setMethods(m))
+      .catch(() => active && setMethods(METHOD_FALLBACK));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
     getArtistsByIds(likedIds).then((a) => active && setLiked(a));
-    recommendFromLikes(likedIds, 10).then((a) => active && setRecs(a));
+    recommendFromLikes(likedIds, 10, method).then(
+      (a) => active && setRecs(a)
+    );
     return () => {
       active = false;
     };
-  }, [likedIds]);
+  }, [likedIds, method]);
 
   const personalised = likedIds.length > 0;
+  const activeMethod = methods.find((m) => m.id === method);
 
   return (
     <aside
@@ -120,14 +161,44 @@ export function Sidebar({
               color: personalised ? "#8fe0a6" : "#b8b8c8",
             }}
           >
-            {personalised ? "content-based" : "non-personalised"}
+            {personalised
+              ? (activeMethod?.shortLabel ?? "content-based")
+              : "non-personalised"}
           </span>
         </div>
         <p className="mb-3 text-[11px] leading-relaxed text-white/40">
           {personalised
-            ? "Ranked from the tag-similarity neighbours of the artists you liked (content-based filtering)."
+            ? (activeMethod?.description ??
+              "Ranked from neighbours of the artists you liked.")
             : "Most-played artists overall in the dataset — the popularity baseline shown before you pick anything."}
         </p>
+
+        {personalised && methods.length > 0 && (
+          <div
+            aria-label="Recommendation method"
+            className="mb-3 grid grid-cols-3 rounded-lg border border-white/10 bg-white/[0.03] p-1"
+          >
+            {/* method selector */}
+            {methods.map((m) => {
+              const selected = m.id === method;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  title={m.label}
+                  onClick={() => setMethod(m.id)}
+                  className={`min-w-0 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors ${
+                    selected
+                      ? "bg-white/15 text-white"
+                      : "text-white/45 hover:bg-white/8 hover:text-white/80"
+                  }`}
+                >
+                  <span className="block truncate">{m.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <ul className="flex flex-col gap-1.5">
           {recs.map((a, i) => (
